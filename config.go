@@ -38,8 +38,10 @@ func flags() {
 	flag.StringVar(&host, "host", "localhost", "")
 	flag.UintVar(&port, "port", 10022, "")
 	flag.StringVar(&proto, "proto", "", "")
-	flag.StringVar(&user, "user", "serveradmin", "")
-	flag.StringVar(&pass, "pass", "", "")
+	// Env values only replace the defaults, so a given flag still wins.
+	// The env keeps credentials out of the process list.
+	flag.StringVar(&user, "user", envOr("TS3SNAP_USER", "serveradmin"), "")
+	flag.StringVar(&pass, "pass", envOr("TS3SNAP_PASS", ""), "")
 	flag.StringVar(&key, "key", "", "")
 	flag.StringVar(&secret, "secret", "", "")
 	flag.UintVar(&srvId, "srvid", 1, "")
@@ -104,4 +106,11 @@ func flags() {
 		log.Fatalf("Invalid virtual server id: %v\n", srvId)
 	}
 
+}
+
+func envOr(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
 }

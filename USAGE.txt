@@ -41,12 +41,14 @@ Global options:
         Server query user
         Used in conjunction with: --pass
         Required for protocols: raw and ssh
+        Environment variable: TS3SNAP_USER
         Default value: serveradmin
 
     --pass=<secret>
         Server query password
         Used in conjunction with: --user
         Required for protocols: raw and ssh
+        Environment variable: TS3SNAP_PASS
 
     --key=<apikey>
         Server query key
@@ -75,6 +77,9 @@ Authentication:
 
     For authentication with the raw and ssh protocols,
     username (--user) and password (--pass) flags are required.
+    Both can be set via the environment variables TS3SNAP_USER and
+    TS3SNAP_PASS instead, which keeps the password out of the process
+    list. A flag overrides its environment variable.
 
     For authentication with the http and https protocols,
     the api-key flag (--key) is required.
@@ -110,6 +115,9 @@ Usage examples:
     ts3snap \
         --pass="${pass}" \
         create snapshot.json
+
+    export TS3SNAP_PASS="${pass}"
+    ts3snap create snapshot.json
 
     ts3snap \
         --host='example.org' \
