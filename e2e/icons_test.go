@@ -192,21 +192,79 @@ func TestIconsFileTransferUnreachable(t *testing.T) {
 	})
 }
 
-// TestIconsLarge uses an icon of the server's maximum icon size (larger ones
-// fail with 2565 invalid size), which spans several TCP segments.
+// TestIconsLarge uses an icon over the query login's icon size limit
+// (i_max_icon_filesize, 8192 by default). Clients may hold a higher limit,
+// so servers can have such icons.
 func TestIconsLarge(t *testing.T) {
 	eachProtoIn(t, ftProtocols, func(t *testing.T, s *server, proto string) {
 		file := filepath.Join(t.TempDir(), "snapshot.json")
-		large := make([]byte, 8192)
-		rand.Read(large)
-		want := map[string][]byte{"icon_4242": large}
+		want := largeIcons()
 
-		s.uploadIcons(t, want)
+		s.uploadLargeIcons(t, want)
 		s.mustRun(t, proto, "create", file)
 		s.mustRun(t, proto, "deploy", file)
 
 		s.assertIcons(t, want)
 	})
+}
+
+func TestIconsLargeResetsLimit(t *testing.T) {
+	eachProtoIn(t, ftProtocols, func(t *testing.T, s *server, proto string) {
+		file := filepath.Join(t.TempDir(), "snapshot.json")
+
+		s.uploadLargeIcons(t, largeIcons())
+		s.mustRun(t, proto, "create", file)
+		s.mustRun(t, proto, "deploy", file)
+
+		if got := s.iconLimit(t); got != defaultIconLimit {
+			t.Fatalf("icon size limit after deploy: got %d, want %d", got, defaultIconLimit)
+		}
+	})
+}
+
+// defaultIconLimit is i_max_icon_filesize of the Admin Server Query group.
+const defaultIconLimit = 8192
+
+// adminQueryGroup is the sgid of Admin Server Query on a fresh server.
+const adminQueryGroup = 2
+
+func largeIcons() map[string][]byte {
+	large := make([]byte, 30000)
+	rand.Read(large)
+	return map[string][]byte{"icon_4242": large}
+}
+
+// uploadLargeIcons uploads icons over the query login's size limit, as a
+// client with a higher limit would.
+func (s *server) uploadLargeIcons(t *testing.T, icons map[string][]byte) {
+	t.Helper()
+	s.setIconLimit(t, 1<<20)
+	s.uploadIcons(t, icons)
+	s.setIconLimit(t, defaultIconLimit)
+}
+
+func (s *server) setIconLimit(t *testing.T, limit int) {
+	t.Helper()
+	s.mustQuery(t, tsraw.NewCmd("servergroupaddperm").WithArgs(
+		tsraw.NewArg("sgid", adminQueryGroup), tsraw.NewArg("permsid", "i_max_icon_filesize"),
+		tsraw.NewArg("permvalue", limit), tsraw.NewArg("permnegated", 0), tsraw.NewArg("permskip", 0)))
+}
+
+// iconLimit returns the icon size limit of the query login.
+func (s *server) iconLimit(t *testing.T) int {
+	t.Helper()
+	var resp struct {
+		Value int `ms:"permvalue"`
+	}
+	err := s.read(func(c *tsraw.Client) error {
+		_, err := c.ExecCmd(tsraw.NewCmd("permget").WithArgs(
+			tsraw.NewArg("permsid", "i_max_icon_filesize")).WithResponse(&resp))
+		return err
+	})
+	if err != nil {
+		t.Fatalf("permget: %v", err)
+	}
+	return resp.Value
 }
 
 // TestIconsMany has enough icons that the per-icon commands of ts3snap run

@@ -97,6 +97,11 @@ Icons:
     (--ft-port) is unreachable. File transfers are never encrypted, even
     with ssh.
 
+    Clients can be allowed larger icons than the query login, which
+    may upload 8192 bytes by default (i_max_icon_filesize). For larger
+    icons, deploy raises that limit on the query login's server group
+    during the upload and restores it afterwards.
+
     Avatars, channel files, bans, privilege keys and temporary server
     passwords are not part of a snapshot.
 
