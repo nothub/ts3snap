@@ -2,8 +2,11 @@ ts3snap - Create and restore TeamSpeak 3 server snapshots
 
 Commands:
 
-    create <filepath>
-        Take a snapshot and write it to <filepath>.
+    create [<path>]
+        Take a snapshot and write it to <path>.
+        If <path> is a directory or omitted, the snapshot is written to
+        <host>-<YYYY-MM-DD>.json in that directory or the current one.
+        An existing file of that name is kept and create fails.
         Snapshots can be encrypted with a password provided via --secret flag.
         Server icons are included with protocols raw and ssh (see Icons).
 

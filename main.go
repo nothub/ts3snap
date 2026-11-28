@@ -30,6 +30,9 @@ func main() {
 	}
 
 	filePath := flag.Arg(1)
+	if filePath == "" && cmd == "create" {
+		filePath = "."
+	}
 	if filePath == "" {
 		log.Println("Missing path argument!")
 		flag.Usage()
@@ -41,6 +44,17 @@ func main() {
 			log.Fatalln(err.Error())
 		}
 		filePath = abs
+	}
+	// Generated names are dated, so a second run on the same day would hit
+	// the same file. It is kept instead of overwritten.
+	exclusive := false
+	if info, err := os.Stat(filePath); cmd == "create" && err == nil && info.IsDir() {
+		name := fmt.Sprintf("%s-%s.json", host, time.Now().Format(time.DateOnly))
+		filePath = filepath.Join(filePath, name)
+		exclusive = true
+		if _, err := os.Stat(filePath); err == nil {
+			log.Fatalf("Snapshot file already exists: %s", filePath)
+		}
 	}
 
 	var createF func() Snapshot
@@ -174,7 +188,7 @@ func main() {
 		} else {
 			snap.setFiles(backupIconsF(), secret)
 		}
-		save(snap, filePath)
+		save(snap, filePath, exclusive)
 	case "deploy":
 		snap := load(filePath)
 		// Read first: a deploy deletes the server's icons, so unreadable

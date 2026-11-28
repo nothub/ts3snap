@@ -265,22 +265,35 @@ func (s *server) mustQuery(t *testing.T, cmd *tsraw.Cmd) {
 
 // ts3snap runs the built binary against s over proto and returns its output.
 func (s *server) ts3snap(proto string, args ...string) (string, error) {
-	var creds []string
-	switch proto {
-	case "raw", "ssh":
-		creds = []string{"--user=" + adminUser, "--pass=" + adminPass}
-	case "http", "https":
-		creds = []string{"--key=" + s.apiKey, "--ssl-insecure"}
-	}
-	return s.ts3snapEnv(proto, nil, append(creds, args...)...)
+	return s.run(proto, nil, "", append(s.creds(proto), args...)...)
 }
 
 // ts3snapEnv is ts3snap without credential flags, with env added to the
 // environment.
 func (s *server) ts3snapEnv(proto string, env []string, args ...string) (string, error) {
+	return s.run(proto, env, "", args...)
+}
+
+// ts3snapIn is ts3snap run in the working directory dir.
+func (s *server) ts3snapIn(dir, proto string, args ...string) (string, error) {
+	return s.run(proto, nil, dir, append(s.creds(proto), args...)...)
+}
+
+func (s *server) creds(proto string) []string {
+	switch proto {
+	case "raw", "ssh":
+		return []string{"--user=" + adminUser, "--pass=" + adminPass}
+	case "http", "https":
+		return []string{"--key=" + s.apiKey, "--ssl-insecure"}
+	}
+	return nil
+}
+
+func (s *server) run(proto string, env []string, dir string, args ...string) (string, error) {
 	flags := []string{"--host=" + s.host, "--port=" + s.ports[proto], "--proto=" + proto, "--ft-port=" + s.ftPort}
 	cmd := exec.Command(bin, append(flags, args...)...)
 	cmd.Env = append(os.Environ(), env...)
+	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("ts3snap %v: %w\n%s", args, err, out)

@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log"
 	"os"
 	"path"
@@ -58,7 +60,8 @@ func (snap *Snapshot) files(secret string) map[string][]byte {
 	return files
 }
 
-func save(snap Snapshot, filePath string) {
+// save writes snap to filePath. With exclusive, an existing file is an error.
+func save(snap Snapshot, filePath string, exclusive bool) {
 	log.Printf("Saving file: %s\n", filePath)
 
 	bytes, err := json.Marshal(snap)
@@ -66,7 +69,21 @@ func save(snap Snapshot, filePath string) {
 		log.Fatalln(err.Error())
 	}
 
-	err = os.WriteFile(filePath, bytes, 0640)
+	mode := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	if exclusive {
+		mode |= os.O_EXCL
+	}
+	f, err := os.OpenFile(filePath, mode, 0640)
+	if errors.Is(err, fs.ErrExist) {
+		log.Fatalf("Snapshot file already exists: %s", filePath)
+	}
+	if err != nil {
+		log.Fatalln(err.Error())
+	}
+	_, err = f.Write(bytes)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
 	if err != nil {
 		log.Fatalln(err.Error())
 	}
