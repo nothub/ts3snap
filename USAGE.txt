@@ -59,6 +59,7 @@ Global options:
 
     --secret=<secret>
         Snapshot file password
+        Environment variable: TS3SNAP_SECRET
 
     --srvid=<id>
         Virtual server id

@@ -29,3 +29,27 @@ func TestEnvCredentialsFlagWins(t *testing.T) {
 		}
 	})
 }
+
+func TestEnvSecret(t *testing.T) {
+	eachProtoIn(t, []string{"raw"}, func(t *testing.T, s *server, proto string) {
+		file := filepath.Join(t.TempDir(), "snapshot.json")
+		env := []string{"TS3SNAP_SECRET=e2e-secret"}
+
+		s.createChannel(t, "e2e")
+		if _, err := s.run(proto, env, "", append(s.creds(proto), "create", file)...); err != nil {
+			t.Fatal(err)
+		}
+		s.deleteChannel(t, "e2e")
+
+		// Fails only if create picked up the secret from the env.
+		if _, err := s.ts3snap(proto, "deploy", file); err == nil {
+			t.Fatal("deploy without secret succeeded, snapshot is not encrypted")
+		}
+		if _, err := s.run(proto, env, "", append(s.creds(proto), "deploy", file)...); err != nil {
+			t.Fatal(err)
+		}
+		if !s.hasChannel(t, "e2e") {
+			t.Fatal("channel missing after deploy")
+		}
+	})
+}

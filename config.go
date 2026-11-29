@@ -43,7 +43,7 @@ func flags() {
 	flag.StringVar(&user, "user", envOr("TS3SNAP_USER", "serveradmin"), "")
 	flag.StringVar(&pass, "pass", envOr("TS3SNAP_PASS", ""), "")
 	flag.StringVar(&key, "key", "", "")
-	flag.StringVar(&secret, "secret", "", "")
+	flag.StringVar(&secret, "secret", envOr("TS3SNAP_SECRET", ""), "")
 	flag.UintVar(&srvId, "srvid", 1, "")
 	flag.StringVar(&urlPath, "url-path", "", "")
 	flag.BoolVar(&sslInsecure, "ssl-insecure", false, "")
