@@ -6,5 +6,13 @@
   "timezone": "Europe/Berlin",
   "postUpdateOptions": [
     "gomodTidy"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)e2e/main_test\\.go$/"],
+      "matchStrings": ["image\\s*=\\s*\"(?<depName>n0thub/ts3):(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "docker"
+    }
   ]
 }

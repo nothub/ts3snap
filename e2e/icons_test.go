@@ -274,9 +274,9 @@ func TestIconsMany(t *testing.T) {
 	for _, proto := range ftProtocols {
 		t.Run(proto, func(t *testing.T) {
 			t.Parallel()
-			// The image exempts the docker gateway from flood protection. Moving
-			// the exemption to localhost puts the tests under it.
-			s := newServer(t, testcontainers.WithEnv(map[string]string{"QUERY_CLIENT": "127.0.0.1"}))
+			// Only loopback stays exempt, so ts3snap and the harness, which
+			// connect from the docker gateway, run into flood protection.
+			s := newServer(t, testcontainers.WithFiles(allowlist("127.0.0.1", "::1")))
 			file := filepath.Join(t.TempDir(), "snapshot.json")
 			want := map[string][]byte{}
 			for i := range 20 {

@@ -28,12 +28,14 @@ import (
 )
 
 const (
-	image     = "n0thub/ts3:3.13.8"
+	image     = "n0thub/ts3:3.13.9"
 	adminUser = "serveradmin"
 	adminPass = "e2e-pass"
 	crtPath   = "/etc/ssl/query/crt.pem"
 	keyPath   = "/etc/ssl/query/key.pem"
 	ftPort    = "30033/tcp"
+
+	allowlistPath = "/data/query_ip_allowlist.txt"
 )
 
 var protocols = []string{"raw", "ssh", "http", "https"}
@@ -128,6 +130,10 @@ func newServer(t *testing.T, opts ...testcontainers.ContainerCustomizer) *server
 		testcontainers.WithFiles(
 			testcontainers.ContainerFile{Reader: bytes.NewReader(crt), ContainerFilePath: crtPath, FileMode: 0o644},
 			testcontainers.ContainerFile{Reader: bytes.NewReader(key), ContainerFilePath: keyPath, FileMode: 0o644},
+			// Exempts every client from flood protection. Tests run many
+			// commands from the docker gateway address, which a real server
+			// would ban.
+			allowlist("0.0.0.0/0", "::/0"),
 		),
 		testcontainers.WithExposedPorts(exposed...),
 		testcontainers.WithWaitStrategyAndDeadline(2*time.Minute, waits...),
@@ -330,4 +336,14 @@ func selfSigned() (crt, key []byte, err error) {
 	crt = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	key = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
 	return crt, key, nil
+}
+
+// allowlist is a query_ip_allowlist.txt with addrs. Of several files for the
+// same path, the last one given wins.
+func allowlist(addrs ...string) testcontainers.ContainerFile {
+	return testcontainers.ContainerFile{
+		Reader:            strings.NewReader(strings.Join(addrs, "\n") + "\n"),
+		ContainerFilePath: allowlistPath,
+		FileMode:          0o644,
+	}
 }
