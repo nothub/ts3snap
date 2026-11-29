@@ -7,7 +7,7 @@ Commands:
         If <path> is a directory or omitted, the snapshot is written to
         <host>-<YYYY-MM-DD>.json in that directory or the current one.
         An existing file of that name is kept and create fails.
-        Snapshots can be encrypted with a password provided via --secret flag.
+        Snapshots are encrypted when --secret or TS3SNAP_SECRET is set.
         Server icons are included with protocols raw and ssh (see Icons).
 
     deploy <filepath>
