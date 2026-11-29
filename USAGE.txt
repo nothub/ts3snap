@@ -105,8 +105,16 @@ Icons:
     icons, deploy raises that limit on the query login's server group
     during the upload and restores it afterwards.
 
-    Avatars, channel files, bans, privilege keys and temporary server
-    passwords are not part of a snapshot.
+Deploy:
+
+    A deploy replaces the virtual server's configuration and restarts it,
+    which disconnects all clients. Channels, server groups, channel groups
+    and client database entries get new ids.
+
+    Avatars and privilege keys are not part of a snapshot and are deleted
+    by a deploy, even with --keepfiles. ServerQuery cannot upload avatars,
+    so they cannot be restored. Bans are kept. Channel files are kept with
+    --keepfiles. Temporary server passwords are not part of a snapshot.
 
 Security:
 

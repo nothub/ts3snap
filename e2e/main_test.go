@@ -88,6 +88,7 @@ type server struct {
 	ports  map[string]string
 	ftPort string
 	apiKey string
+	ctr    testcontainers.Container
 }
 
 // eachProto runs fn once per query protocol, each in parallel against its own server.
@@ -150,7 +151,7 @@ func newServer(t *testing.T, opts ...testcontainers.ContainerCustomizer) *server
 		t.Fatalf("start %s: %v", image, err)
 	}
 
-	s := &server{ports: map[string]string{}}
+	s := &server{ports: map[string]string{}, ctr: ctr}
 	s.host, err = ctr.Host(t.Context())
 	if err != nil {
 		t.Fatal(err)
