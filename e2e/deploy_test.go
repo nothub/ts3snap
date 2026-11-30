@@ -29,7 +29,6 @@ func TestDeployOutsideSnapshot(t *testing.T) {
 		if err := s.ctr.CopyToContainer(t.Context(), []byte("avatar"), avatarPath, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		s.mustQuery(t, tsraw.NewCmd("banadd").WithArgs(tsraw.NewArg("ip", banIP)))
 		s.mustQuery(t, tsraw.NewCmd("tokenadd").WithArgs(
 			tsraw.NewArg("tokentype", 0), tsraw.NewArg("tokenid1", 6), tsraw.NewArg("tokenid2", 0)))
 		if !slices.Contains(s.files(t, 0), avatarName) {
@@ -40,6 +39,8 @@ func TestDeployOutsideSnapshot(t *testing.T) {
 		}
 
 		s.mustRun(t, proto, "create", file)
+		// Added after the snapshot, so only the server can keep it.
+		s.mustQuery(t, tsraw.NewCmd("banadd").WithArgs(tsraw.NewArg("ip", banIP)))
 		s.mustRun(t, proto, "--keepfiles", "deploy", file)
 
 		if slices.Contains(s.files(t, 0), avatarName) {
@@ -48,7 +49,7 @@ func TestDeployOutsideSnapshot(t *testing.T) {
 		if n := s.tokens(t); n != 0 {
 			t.Errorf("%d privilege keys kept by deploy, USAGE.txt says they are deleted", n)
 		}
-		if !slices.Contains(s.bans(t), banIP) {
+		if !slices.ContainsFunc(s.bans(t), func(b ban) bool { return b.IP == banIP }) {
 			t.Error("ban deleted by deploy, USAGE.txt says bans are kept")
 		}
 	})
@@ -72,28 +73,4 @@ func (s *server) tokens(t *testing.T) int {
 		t.Fatalf("tokenlist: %v", err)
 	}
 	return len(tokens)
-}
-
-func (s *server) bans(t *testing.T) []string {
-	t.Helper()
-	var bans []struct {
-		IP string `ms:"ip"`
-	}
-	err := s.read(func(c *tsraw.Client) error {
-		bans = nil
-		_, err := c.ExecCmd(tsraw.NewCmd("banlist").WithResponse(&bans))
-		var qerr *tsraw.Error
-		if errors.As(err, &qerr) && qerr.ID == 1281 {
-			return nil
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatalf("banlist: %v", err)
-	}
-	var ips []string
-	for _, b := range bans {
-		ips = append(ips, b.IP)
-	}
-	return ips
 }

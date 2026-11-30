@@ -61,7 +61,9 @@ func main() {
 	var deployF func(snap Snapshot)
 	// Left nil for WebQuery, which does not support file transfer.
 	var backupIconsF func() map[string][]byte
-	var restoreIconsF func(icons map[string][]byte)
+	var listBansF func() []Ban
+	// restoreF puts back what TeamSpeak's own snapshot lacks, after a deploy.
+	var restoreF func(icons map[string][]byte, bans []Ban)
 
 	switch proto {
 	case "raw", "ssh":
@@ -131,7 +133,17 @@ func main() {
 			}
 			return icons
 		}
-		restoreIconsF = func(icons map[string][]byte) {
+		listBansF = func() []Ban {
+			bans, err := listBansRaw(client)
+			if err != nil {
+				log.Fatalln(err.Error())
+			}
+			return bans
+		}
+		restoreF = func(icons map[string][]byte, bans []Ban) {
+			if len(icons) == 0 && len(bans) == 0 {
+				return
+			}
 			// The deploy restarts the virtual server, which drops this session.
 			client.Close()
 			var err error
@@ -144,9 +156,15 @@ func main() {
 					log.Fatalln(err.Error())
 				}
 			}
-			err = restoreIcons(client, ftAddr, icons)
-			if err != nil {
-				log.Fatalln(err.Error())
+			if len(icons) > 0 {
+				if err := restoreIcons(client, ftAddr, icons); err != nil {
+					log.Fatalln(err.Error())
+				}
+			}
+			if len(bans) > 0 {
+				if err := restoreBansRaw(client, bans); err != nil {
+					log.Fatalln(err.Error())
+				}
 			}
 		}
 
@@ -175,6 +193,33 @@ func main() {
 
 		createF = func() Snapshot { return createWeb(&client) }
 		deployF = func(data Snapshot) { deployWeb(&client, data) }
+		listBansF = func() []Ban {
+			bans, err := listBansWeb(&client)
+			if err != nil {
+				log.Fatalln(err.Error())
+			}
+			return bans
+		}
+		restoreF = func(icons map[string][]byte, bans []Ban) {
+			if len(icons) > 0 {
+				log.Println("Warning: icons were not restored, WebQuery does not support file transfer. Use the raw or ssh protocol to restore them.")
+			}
+			if len(bans) == 0 {
+				return
+			}
+			// The deploy restarts the virtual server, so the first requests
+			// can fail.
+			var err error
+			for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(time.Second) {
+				err = restoreBansWeb(&client, bans)
+				if err == nil || time.Now().After(deadline) {
+					break
+				}
+			}
+			if err != nil {
+				log.Fatalln(err.Error())
+			}
+		}
 
 	default:
 		log.Fatalf("Invalid server query protocol: %v", proto)
@@ -188,20 +233,16 @@ func main() {
 		} else {
 			snap.setFiles(backupIconsF(), secret)
 		}
+		snap.setBans(listBansF(), secret)
 		save(snap, filePath, exclusive)
 	case "deploy":
 		snap := load(filePath)
 		// Read first: a deploy deletes the server's icons, so unreadable
 		// files have to fail before it.
 		files := snap.files(secret)
+		bans := snap.bans(secret)
 		deployF(snap)
-		if len(files) > 0 {
-			if restoreIconsF == nil {
-				log.Println("Warning: icons were not restored, WebQuery does not support file transfer. Use the raw or ssh protocol to restore them.")
-			} else {
-				restoreIconsF(files)
-			}
-		}
+		restoreF(files, bans)
 	}
 
 	log.Println("Done!")

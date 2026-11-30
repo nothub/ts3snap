@@ -9,6 +9,7 @@ Commands:
         An existing file of that name is kept and create fails.
         Snapshots are encrypted when --secret or TS3SNAP_SECRET is set.
         Server icons are included with protocols raw and ssh (see Icons).
+        Bans are included with all protocols (see Deploy).
 
     deploy <filepath>
         Read a snapshot from <filepath> and restore it to the server.
@@ -112,10 +113,16 @@ Deploy:
     which disconnects all clients. Channels, server groups, channel groups
     and client database entries get new ids.
 
+    A deploy keeps the server's bans. ts3snap then adds the snapshot's bans
+    the server lacks, matched by ip, name, uid and myTeamSpeak id, with the
+    time they had left. Expired bans are dropped. Re-added bans
+    name the query login as the one who banned. Bans added after the
+    snapshot stay.
+
     Avatars and privilege keys are not part of a snapshot and are deleted
     by a deploy, even with --keepfiles. ServerQuery cannot upload avatars,
-    so they cannot be restored. Bans are kept. Channel files are kept with
-    --keepfiles. Temporary server passwords are not part of a snapshot.
+    so they cannot be restored. Channel files are kept with --keepfiles.
+    Temporary server passwords are not part of a snapshot.
 
 Security:
 
